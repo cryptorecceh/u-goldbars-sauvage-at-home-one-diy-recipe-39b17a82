@@ -8,6 +8,7 @@ from its public notes (inspired-by, not the commercial formula) to
 
 import os
 import sys
+import tempfile
 
 RECIPE = (
     "Inspired-by Dior Sauvage EDT, 50 ml at 20%. Concentrate (10 ml), "
@@ -26,12 +27,30 @@ RECIPE = (
 
 OUTPUT_PATH = "/output/entry.txt"
 
+# Every required element the competition asks for, checked by --check.
+REQUIRED_FRAGMENTS = [
+    "bergamot", "Sichuan pepper", "lavender", "star anise",
+    "ambroxan", "vanilla", "macerate", "Dilute", "20%",
+    "48 hours", "patch-test", "flammable", "ventilation", "store",
+]
+
+
+def check(text: str) -> list:
+    """Return a list of gate failures for `text` (empty list = pass)."""
+    problems = []
+    if not 1 <= len(text) <= 1000:
+        problems.append(f"length {len(text)} outside 1-1000")
+    if not text.strip():
+        problems.append("entry is whitespace only")
+    for frag in REQUIRED_FRAGMENTS:
+        if frag not in text:
+            problems.append(f"missing required fragment: {frag!r}")
+    return problems
+
 
 def selftest() -> int:
-    """Prove the entry is deterministic: write it twice to temp files
-    and compare the bytes. Returns 0 on success, 1 on any mismatch."""
-    import tempfile
-
+    """Prove the entry is deterministic: write it twice to real temp
+    files and compare the bytes. Returns 0 on success, 1 on mismatch."""
     first = second = None
     with tempfile.TemporaryDirectory() as tmp:
         p1 = os.path.join(tmp, "a.txt")
@@ -46,8 +65,7 @@ def selftest() -> int:
     ok = (
         first == second
         and first == RECIPE.encode("utf-8")
-        and 1 <= len(RECIPE) <= 1000
-        and bool(RECIPE.strip())
+        and not check(RECIPE)
     )
     print(f"selftest: {'PASS' if ok else 'FAIL'} "
           f"({len(RECIPE)} chars, two writes byte-identical)")
@@ -57,12 +75,21 @@ def selftest() -> int:
 def main() -> int:
     if len(sys.argv) > 1 and sys.argv[1] == "--selftest":
         return selftest()
+    if len(sys.argv) > 1 and sys.argv[1] == "--check":
+        problems = check(RECIPE)
+        if problems:
+            for p in problems:
+                print(f"check FAIL: {p}", file=sys.stderr)
+            return 1
+        print(f"check: PASS ({len(RECIPE)} chars, "
+              f"{len(RECIPE.encode('utf-8'))} bytes, "
+              f"{len(REQUIRED_FRAGMENTS)} required fragments present)")
+        return 0
     text = RECIPE
-    if not (1 <= len(text) <= 1000):
-        print(f"entry length {len(text)} outside 1-1000", file=sys.stderr)
-        return 1
-    if not text.strip():
-        print("entry is whitespace only", file=sys.stderr)
+    problems = check(text)
+    if problems:
+        for p in problems:
+            print(f"entry rejected: {p}", file=sys.stderr)
         return 1
     os.makedirs(os.path.dirname(OUTPUT_PATH), exist_ok=True)
     with open(OUTPUT_PATH, "w", encoding="utf-8") as f:
