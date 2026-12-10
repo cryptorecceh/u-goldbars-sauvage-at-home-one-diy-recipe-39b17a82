@@ -35,6 +35,15 @@ REQUIRED_FRAGMENTS = [
 ]
 
 
+# Measured concentrate ingredients (ml) — must sum to the 10.0 ml
+# concentrate the recipe dilutes with 40 ml alcohol to 50 ml @ 20%.
+CONCENTRATE_PARTS_ML = [3.0, 1.0, 2.0, 0.5, 0.5, 3.0]  # ambroxan 10%,
+# vanilla, lavender, Sichuan pepper CO2, star anise, bergamot FCF.
+CONCENTRATE_ML = 10.0
+ALCOHOL_ML = 40.0
+FINAL_ML = 50.0
+
+
 def check(text: str) -> list:
     """Return a list of gate failures for `text` (empty list = pass)."""
     problems = []
@@ -45,6 +54,10 @@ def check(text: str) -> list:
     for frag in REQUIRED_FRAGMENTS:
         if frag not in text:
             problems.append(f"missing required fragment: {frag!r}")
+    if abs(sum(CONCENTRATE_PARTS_ML) - CONCENTRATE_ML) > 1e-9:
+        problems.append("concentrate parts do not sum to 10.0 ml")
+    if abs(CONCENTRATE_ML + ALCOHOL_ML - FINAL_ML) > 1e-9:
+        problems.append("concentrate + alcohol do not make 50 ml")
     return problems
 
 
